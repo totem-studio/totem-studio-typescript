@@ -1197,6 +1197,28 @@
                     "type": "string",
                     "maxLength": 5000
                   },
+                  "intake": {
+                    "description": "Optional route for external inbound submissions only. Reuse the original submission ID as the Idempotency-Key across retries (up to 191 characters). Hosted assistant requests cannot select intake routes.",
+                    "x-description-es": "Ruta opcional solo para entradas externas. Reutiliza el identificador de envío original como Idempotency-Key al reintentar (hasta 191 caracteres). Los asistentes alojados no pueden seleccionar rutas.",
+                    "type": "object",
+                    "properties": {
+                      "route_id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$",
+                        "description": "Exact configured intake route in the authorized workspace.",
+                        "x-description-es": "Ruta de entrada exacta configurada en el espacio de trabajo autorizado."
+                      },
+                      "notify_team": {
+                        "description": "Queue one internal team notification with the submission. Requires notifications:write.",
+                        "x-description-es": "Encola una notificación interna del equipo con el envío. Requiere notifications:write.",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "route_id"
+                    ],
+                    "additionalProperties": false
+                  },
                   "initial_custom_values": {
                     "description": "Initial exact-name values set only when this request creates a new lead; existing or revived leads ignore them. Requires current crm:custom_values:write in addition to crm:write; hosted assistant/source requests cannot supply this field. Provenance is server-owned; editing existing values still requires the independent custom-values If-Match.",
                     "x-description-es": "Valores iniciales por nombre exacto que se fijan solo si esta petición crea un lead nuevo; los leads existentes o reactivados los ignoran. Requiere crm:custom_values:write vigente además de crm:write; las peticiones de asistentes o fuentes alojadas no pueden enviar este campo. La procedencia la fija el servidor; editar valores existentes sigue requiriendo el If-Match independiente de valores personalizados.",
@@ -21120,6 +21142,15 @@
               },
               "lead": {
                 "$ref": "#/components/schemas/Lead"
+              },
+              "intake_notification": {
+                "description": "Status of the team notification requested for this submission. Queueing does not confirm push delivery.",
+                "x-description-es": "Estado de la notificación de equipo solicitada para este envío. El encolado no confirma la entrega push.",
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "already_queued"
+                ]
               },
               "outreach": {
                 "description": "Intake outreach disposition, present on upsert responses.",

@@ -2078,6 +2078,8 @@ export interface Schemas {
 /** True only when this call created a new lead. */
 "created": boolean;
 "lead": Schemas["Lead"];
+/** Status of the team notification requested for this submission. Queueing does not confirm push delivery. */
+"intake_notification"?: (("queued" | "already_queued") | (string & {}));
 /** Intake outreach disposition, present on upsert responses. */
 "outreach"?: {
 /** not_armed for imports; withheld when a guard blocks intake outreach; eligible means queued under the team’s ordinary intake rules, never a delivery promise. */
@@ -3096,6 +3098,13 @@ export interface OperationContracts {
 } | undefined;
 /** Optional qualification note appended atomically to a created or authorized existing lead. Blank text writes no note; replaying the same Idempotency-Key does not append again. Reading note content still requires its separate grant. */
 "note"?: string | undefined;
+/** Optional route for external inbound submissions only. Reuse the original submission ID as the Idempotency-Key across retries (up to 191 characters). Hosted assistant requests cannot select intake routes. */
+"intake"?: {
+/** Exact configured intake route in the authorized workspace. */
+"route_id": string;
+/** Queue one internal team notification with the submission. Requires notifications:write. */
+"notify_team"?: boolean | undefined
+} | undefined;
 /** Initial exact-name values set only when this request creates a new lead; existing or revived leads ignore them. Requires current crm:custom_values:write in addition to crm:write; hosted assistant/source requests cannot supply this field. Provenance is server-owned; editing existing values still requires the independent custom-values If-Match. */
 "initial_custom_values"?: Array<{
 /** Exact stable field name; names are never inferred from labels. */

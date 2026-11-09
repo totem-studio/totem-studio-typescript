@@ -1,7 +1,7 @@
 /** Generated from openapi.json and package.json. Do not edit; run npm run generate. */
 import type { ErrorAction, TotemErrorCode } from './schema.js'
 
-export const CONTRACT_SHA256 = 'd51f0336f0301ef9754ec64c131b9da017ea3d0d91a7ba4ee63c7852d70f8ec7'
+export const CONTRACT_SHA256 = '64cf8251029676ce83fd24b2ce2b884dc03b42cb5687275cb90df815253235ad'
 export const SDK_VERSION = '1.1.0'
 export const DEFAULT_BASE_URL = "https://api.totemstudio.ai/v1"
 export const operationDefinitions = {
