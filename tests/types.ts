@@ -9,6 +9,7 @@ import { TotemClient, TotemApiError, errorCatalogue, isFeedRemoval } from '../sr
 import type {
   Activity, Booking, ErrorAction, FeedItem, FeedObjectOf, FeedRemoval, FeedUpsert, Health, ItemOf, Lead, LeadAttribution, LeadList,
   LeadResponse, Me, Notification, NotificationList, Operation, OperationCancelBody, OperationId, PublicOperationId, ResponseOf, Stage, TaskCompleteBody, TaskCreateBody, TaskId, TaskReceipt, TotemErrorCode,
+  DecisionRequest, DecisionRequestCreateBody, DecisionRequestId, DecisionRequestReceipt,
 } from '../src/index.js'
 
 declare const client: TotemClient
@@ -80,6 +81,22 @@ const receiptTaskId: TaskId = ({} as TaskReceipt).id
 const returnedOperationId: PublicOperationId = ({} as Operation).id
 client.tasks.complete(receiptTaskId)
 client.operations.get(returnedOperationId)
+const decisionBody: DecisionRequestCreateBody = { preset: 'assignment', title: 'No power in the hall', responders: { department_id: 'electricians' },
+  routing: { mode: 'one_by_one', step_minutes: 15, escalate_to_admins: true }, metadata: { incident: 'INC-7' } }
+const decisionOperation: Promise<Operation> = client.decisionRequests.create(decisionBody, { team: 'team_A', idempotencyKey: 'incident-INC-7' })
+void decisionOperation
+const decisionId: DecisionRequestId = ({} as DecisionRequestReceipt).id
+const decision: Promise<DecisionRequest> = client.decisionRequests.get(decisionId, { team: 'team_A' })
+void decision
+client.decisionRequests.cancel('drq_ABC', { team: 'team_A', idempotencyKey: 'cancel-INC-7' })
+// @ts-expect-error a decision request needs its title
+client.decisionRequests.create({ preset: 'approval' })
+// @ts-expect-error the request source is controlled by the server
+client.decisionRequests.create({ title: 'Approve', source: { kind: 'app' } })
+// @ts-expect-error decision request ids and task ids are distinct
+client.decisionRequests.get(taskId)
+// @ts-expect-error reading a decision request does not accept write headers
+client.decisionRequests.get(decisionId, { idempotencyKey: 'read-once' })
 // @ts-expect-error a task needs its title
 client.tasks.create({ priority: 'high' })
 // @ts-expect-error task provenance is controlled by the server

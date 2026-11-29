@@ -66,8 +66,10 @@ const durableWrites = [
   { endpoint: 'tasks.create', call: (client, options) => client.tasks.create({ title: 'Call Ada' }, options), receipt: { object: 'task_receipt', id: 'task_ABC', status: 'open' } },
   { endpoint: 'tasks.complete', call: (client, options) => client.tasks.complete('task_ABC', options), receipt: { object: 'task_receipt', id: 'task_ABC', status: 'done' } },
   { endpoint: 'notifications.create', call: (client, options) => client.notifications.create({ note: 'Review request' }, options), receipt: { object: 'notification_receipt', id: 'ntf_ABC', status: 'new' } },
+  { endpoint: 'decision_requests.create', call: (client, options) => client.decisionRequests.create({ title: 'Approve the quote' }, options), receipt: { object: 'decision_request_receipt', id: 'drq_ABC', state: 'open', resolution: null }, stateKey: 'state' },
+  { endpoint: 'decision_requests.cancel', call: (client, options) => client.decisionRequests.cancel('drq_ABC', options), receipt: { object: 'decision_request_receipt', id: 'drq_ABC', state: 'resolved', resolution: 'cancelled' }, stateKey: 'state' },
 ];
-for (const { endpoint, call, receipt } of durableWrites) {
+for (const { endpoint, call, receipt, stateKey = 'status' } of durableWrites) {
   for (const [label, mutate] of [
     ['null', () => null], ['array', () => []], ['JSON primitive', () => 'PRIVATE_RESPONSE'],
     ['invalid opaque operation id', value => ({ ...value, id: 'raw/id' })],
@@ -78,7 +80,7 @@ for (const { endpoint, call, receipt } of durableWrites) {
     ['missing error', ({ error: _error, ...value }) => value],
     ['result on pending operation', value => ({ ...value, result: receipt })],
     ['wrong resource receipt', value => ({ ...value, status: 'succeeded', result: { object: 'lead', id: 'lead_Private', status: 'open' } })],
-    ['malformed receipt state', value => ({ ...value, status: 'succeeded', result: { ...receipt, status: { toString: null } } })],
+    ['malformed receipt state', value => ({ ...value, status: 'succeeded', result: { ...receipt, [stateKey]: { toString: null } } })],
     ['result on failed operation', value => ({ ...value, status: 'failed', result: receipt, error: { code: 'execution_failed' } })],
     ['error on succeeded operation', value => ({ ...value, status: 'succeeded', result: receipt, error: { code: 'execution_failed' } })],
   ]) {
@@ -104,7 +106,7 @@ for (const { endpoint, call, receipt } of durableWrites) {
       assert.equal(requests, 1);
     });
   }
-  for (const [label, result] of [['redacted succeeded receipt', null], ['additive receipt with future status', { ...receipt, status: 'future-status', future_field: true }]]) {
+  for (const [label, result] of [['redacted succeeded receipt', null], ['additive receipt with future status', { ...receipt, [stateKey]: 'future-status', future_field: true }]]) {
     test(`${endpoint} preserves ${label} and additive response fields`, async context => {
       const operation = { ...queuedTaskOperation, endpoint, status: 'succeeded', result, future_field: true };
       const baseUrl = await serve(context, () => ({ status: 202, body: operation }));
@@ -123,6 +125,21 @@ test('task completion refuses a receipt for another task, with a boundary-fault 
   // oracle red, proving it is not satisfied by any successful response.
   replace = true;
   await assert.rejects(guardOracle(), error => error.code === 'ERR_ASSERTION' && /Missing expected rejection/u.test(error.message));
+});
+test('decision request cancellation refuses a receipt for another request, with a boundary-fault negative control', async context => {
+  let replace = false;
+  const baseUrl = await serve(context, () => ({ status: 202, body: { ...queuedTaskOperation, endpoint: 'decision_requests.cancel', status: 'succeeded',
+    result: { object: 'decision_request_receipt', id: replace ? 'drq_ABC' : 'drq_Foreign', state: 'resolved', resolution: 'cancelled' } } }));
+  const client = new TotemClient({ apiKey: KEY, baseUrl });
+  const guardOracle = () => assert.rejects(client.decisionRequests.cancel('drq_ABC', { idempotencyKey: 'cancel-once' }), TotemUnknownOutcomeError);
+  await guardOracle();
+  replace = true;
+  await assert.rejects(guardOracle(), error => error.code === 'ERR_ASSERTION' && /Missing expected rejection/u.test(error.message));
+});
+test('decision request creation refuses a receipt whose id is not an opaque decision request id', async context => {
+  const baseUrl = await serve(context, () => ({ status: 202, body: { ...queuedTaskOperation, endpoint: 'decision_requests.create', status: 'succeeded',
+    result: { object: 'decision_request_receipt', id: 'task_ABC', state: 'open', resolution: null } } }));
+  await assert.rejects(new TotemClient({ apiKey: KEY, baseUrl }).decisionRequests.create({ title: 'Approve' }, { idempotencyKey: 'create-once' }), TotemUnknownOutcomeError);
 });
 test('invalid durable-write JSON reports its original generated key without retaining body or cause', async context => {
   const keys = [];

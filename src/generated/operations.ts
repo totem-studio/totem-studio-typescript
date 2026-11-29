@@ -1,7 +1,7 @@
 /** Generated from openapi.json and package.json. Do not edit; run npm run generate. */
 import type { ErrorAction, TotemErrorCode } from './schema.js'
 
-export const CONTRACT_SHA256 = '64cf8251029676ce83fd24b2ce2b884dc03b42cb5687275cb90df815253235ad'
+export const CONTRACT_SHA256 = '196f98f99f120f96ffc2fb2fba70820a242dc3053ceba082823983a141af72a1'
 export const SDK_VERSION = '1.1.0'
 export const DEFAULT_BASE_URL = "https://api.totemstudio.ai/v1"
 export const operationDefinitions = {
@@ -692,6 +692,76 @@ export const operationDefinitions = {
   "notifications.create": {
     "method": "POST",
     "path": "/notifications",
+    "authenticated": true,
+    "body": true,
+    "team": true,
+    "effect": "write",
+    "headers": [
+      {
+        "name": "Idempotency-Key",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        }
+      }
+    ],
+    "successResponses": [
+      {
+        "status": 202,
+        "body": true
+      }
+    ],
+    "query": []
+  },
+  "decision_requests.create": {
+    "method": "POST",
+    "path": "/decision-requests",
+    "authenticated": true,
+    "body": true,
+    "team": true,
+    "effect": "write",
+    "headers": [
+      {
+        "name": "Idempotency-Key",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        }
+      }
+    ],
+    "successResponses": [
+      {
+        "status": 202,
+        "body": true
+      }
+    ],
+    "query": []
+  },
+  "decision_requests.get": {
+    "method": "GET",
+    "path": "/decision-requests/{id}",
+    "authenticated": true,
+    "body": false,
+    "team": true,
+    "effect": "read",
+    "headers": [],
+    "successResponses": [
+      {
+        "status": 200,
+        "body": true
+      }
+    ],
+    "query": []
+  },
+  "decision_requests.cancel": {
+    "method": "POST",
+    "path": "/decision-requests/{id}/cancel",
     "authenticated": true,
     "body": true,
     "team": true,

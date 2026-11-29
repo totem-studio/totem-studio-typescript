@@ -58,6 +58,11 @@
       "x-description-es": "Crea y completa tareas del equipo mediante operaciones duraderas con permiso explícito de tareas."
     },
     {
+      "name": "decision_requests",
+      "description": "Ask named team members for an approval or to take a job, with a deadline, and react to the outcome through decision_request.resolved.",
+      "x-description-es": "Pide a personas concretas del equipo una aprobación o que acepten un encargo, con plazo, y reacciona al resultado con decision_request.resolved."
+    },
+    {
       "name": "operations",
       "description": "Track durable operations and request cancellation before their effect begins.",
       "x-description-es": "Consulta operaciones duraderas y solicita su cancelación antes de que comience el efecto."
@@ -1504,6 +1509,21 @@
                     "description": "Optional owned retained conversation. Tenant keys may use it for current-message context; hosted executions may name only their exact signed source.",
                     "x-description-es": "Conversación conservada propia opcional. Las claves de cliente pueden usarla para contexto de mensajes; las ejecuciones alojadas solo pueden indicar su fuente firmada exacta."
                   },
+                  "holded_records": {
+                    "description": "Live hosted customer request only, with a separate Holded content grant.",
+                    "x-description-es": "Solo consultas de cliente en una ejecución alojada actual, con permiso independiente de contenido de Holded.",
+                    "x-totem-hosted-only": true,
+                    "type": "object",
+                    "properties": {
+                      "access_code": {
+                        "description": "The one-time 12-digit customer consultation code; omit to check whether verification is required.",
+                        "x-description-es": "Código de consulta de un solo uso de 12 cifras; omítelo para comprobar si se requiere verificación.",
+                        "type": "string",
+                        "pattern": "^\\d{12}$"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   "include_notes": {
                     "description": "Explicitly request bounded note content; requires its separate content grant before any note read.",
                     "x-description-es": "Solicita expresamente contenido acotado de notas; requiere su autorización independiente antes de leerlas.",
@@ -1944,6 +1964,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "automation_mode": {
+                    "description": "Preserve the existing idle automation cursor, callbacks and follow-ups when the configured destination is compatible; otherwise fail without moving. Omit for existing handoff behavior.",
+                    "x-description-es": "Conserva el progreso de automatización, contactos programados y seguimientos cuando el destino configurado es compatible; en caso contrario no mueve el lead. Omítelo para el comportamiento habitual.",
+                    "type": "string",
+                    "enum": [
+                      "preserve",
+                      "default"
+                    ]
+                  },
                   "lead_id": {
                     "type": "string",
                     "pattern": "^lead_[0-9A-Za-z]+$",
@@ -5110,6 +5139,643 @@
         ],
         "x-totem-rate-class": "sync",
         "x-totem-effect": "read",
+        "x-totem-tenant-binding": "team_header",
+        "x-totem-stability": "stable"
+      }
+    },
+    "/decision-requests": {
+      "post": {
+        "operationId": "decision_requests.create",
+        "tags": [
+          "decision_requests"
+        ],
+        "summary": "Ask the team for a decision",
+        "x-summary-es": "Pide una decisión al equipo",
+        "description": "Accepts a decision request (an approval, or a job offered one person at a time) as a durable operation; the receipt carries its opaque `drq_` id. Totem alerts the responders, moves on when they decline or stay silent, and emits `decision_request.resolved` to this integration when it ends. One Idempotency-Key creates at most one request; the type, responders and lead are checked again before it is created.",
+        "x-description-es": "Acepta una solicitud de decisión (una aprobación, o un encargo ofrecido a una persona cada vez) como operación duradera; el justificante lleva su identificador opaco `drq_`. Totem avisa a las personas, pasa a la siguiente cuando rechazan o no responden y emite `decision_request.resolved` a esta integración cuando termina. Un Idempotency-Key crea como mucho una solicitud; el tipo, las personas y el lead se comprueban de nuevo antes de crearla.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TotemTeam"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "One unique visible-ASCII key per logical write; reuse exactly on retries and never retry outcome_unknown automatically.",
+            "x-description-es": "Una clave ASCII visible única por escritura lógica; reutilízala exactamente al reintentar y nunca reintentes outcome_unknown automáticamente.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type_id": {
+                    "description": "A request type configured in Settings › Automations › Approvals and job offers. The type decides its kind, who is asked, routing, deadline, alert plan and effects; omit it to describe all of that in this request.",
+                    "x-description-es": "Un tipo de solicitud configurado en Ajustes › Automatizaciones › Aprobaciones y encargos. El tipo decide su clase, a quién se pregunta, el reparto, el plazo, el plan de avisos y los efectos; omítelo para describirlo todo en esta solicitud.",
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+                  },
+                  "preset": {
+                    "description": "Only without type_id: approval (approve or reject, the first answer decides) or assignment (accept or decline, a decline or silence moves on to the next person). Defaults to approval.",
+                    "x-description-es": "Solo sin type_id: approval (aprobar o rechazar, decide la primera respuesta) o assignment (aceptar o rechazar, un rechazo o el silencio pasa a la siguiente persona). Por defecto approval.",
+                    "type": "string",
+                    "enum": [
+                      "approval",
+                      "assignment"
+                    ]
+                  },
+                  "type_name": {
+                    "description": "Only without type_id: the label responders see, such as \"Quote\", up to 60 characters.",
+                    "x-description-es": "Solo sin type_id: la etiqueta que ven las personas, como «Presupuesto», hasta 60 caracteres.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "What must be decided, up to 200 characters.",
+                    "x-description-es": "Qué hay que decidir, hasta 200 caracteres."
+                  },
+                  "summary": {
+                    "description": "Context for the responder, up to 4,000 characters.",
+                    "x-description-es": "Contexto para la persona, hasta 4.000 caracteres.",
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "reference": {
+                    "description": "Your short reference, such as a quote or incident number, up to 80 characters.",
+                    "x-description-es": "Tu referencia corta, como un número de presupuesto o de incidencia, hasta 80 caracteres.",
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "lead_id": {
+                    "type": "string",
+                    "pattern": "^lead_[0-9A-Za-z]+$",
+                    "description": "A current lead of the selected team the decision is about. Its outcome note and the approved email use it; responders never see its contact details.",
+                    "x-description-es": "Un lead actual del equipo seleccionado sobre el que se decide. La nota del resultado y el correo aprobado lo usan; las personas nunca ven sus datos de contacto."
+                  },
+                  "fields": {
+                    "description": "Up to 24 values with unique keys.",
+                    "x-description-es": "Hasta 24 valores con claves únicas.",
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Stable key of the value, unique in this request, up to 64 characters without surrounding spaces. A type condition such as `m2 > 100` reads it.",
+                          "x-description-es": "Clave estable del valor, única en la solicitud, hasta 64 caracteres sin espacios alrededor. Una condición del tipo, como `m2 > 100`, la lee."
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "What the responder sees beside the value, up to 80 characters.",
+                          "x-description-es": "Lo que ve la persona junto al valor, hasta 80 caracteres."
+                        },
+                        "value": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "description": "The value as text, up to 2,000 characters.",
+                          "x-description-es": "El valor como texto, hasta 2.000 caracteres."
+                        },
+                        "kind": {
+                          "description": "How the value is shown and validated when edited; defaults to text.",
+                          "x-description-es": "Cómo se muestra y valida el valor al editarlo; por defecto text.",
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "longtext",
+                            "number",
+                            "money"
+                          ]
+                        },
+                        "editable": {
+                          "description": "The responder may correct this value before a positive answer; defaults to false.",
+                          "x-description-es": "La persona puede corregir este valor antes de responder que sí; por defecto false.",
+                          "type": "boolean"
+                        },
+                        "required": {
+                          "description": "An editable value the responder must fill before a positive answer; ignored unless editable.",
+                          "x-description-es": "Un valor editable que la persona debe rellenar antes de responder que sí; se ignora si no es editable.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "value"
+                      ],
+                      "additionalProperties": false,
+                      "description": "One value the responder sees, and may correct when editable.",
+                      "x-description-es": "Un valor que ve la persona y puede corregir si es editable."
+                    }
+                  },
+                  "message": {
+                    "description": "The email Totem sends to the lead from the team's automation mailbox when the request is approved and its email effect is on.",
+                    "x-description-es": "El correo que Totem envía al lead desde el buzón de automatizaciones del equipo cuando se aprueba la solicitud y su efecto de correo está activo.",
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300,
+                        "description": "Email subject, up to 300 characters.",
+                        "x-description-es": "Asunto del correo, hasta 300 caracteres."
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000,
+                        "description": "Email body as plain text, up to 20,000 characters.",
+                        "x-description-es": "Cuerpo del correo en texto, hasta 20.000 caracteres."
+                      },
+                      "editable": {
+                        "description": "The responder may rewrite subject and body before approving; defaults to true.",
+                        "x-description-es": "La persona puede reescribir asunto y cuerpo antes de aprobar; por defecto true.",
+                        "type": "boolean"
+                      },
+                      "attach_files": {
+                        "description": "Attach this request's files to that email; defaults to true.",
+                        "x-description-es": "Adjunta los archivos de esta solicitud a ese correo; por defecto true.",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "body"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "attachments": {
+                    "description": "Up to 5 files sent inline. The whole JSON body is limited to 128 KiB and base64 grows a file by a third, so in practice the files share about 90 KB before encoding.",
+                    "x-description-es": "Hasta 5 archivos incluidos en la petición. Todo el cuerpo JSON está limitado a 128 KiB y base64 aumenta un archivo en un tercio, así que en la práctica los archivos comparten unos 90 KB antes de codificarlos.",
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "description": "File name shown to the responder, up to 120 characters.",
+                          "x-description-es": "Nombre del archivo que ve la persona, hasta 120 caracteres."
+                        },
+                        "content_type": {
+                          "type": "string",
+                          "enum": [
+                            "application/pdf",
+                            "image/png",
+                            "image/jpeg",
+                            "image/webp",
+                            "text/plain",
+                            "text/csv"
+                          ],
+                          "description": "PDF, PNG, JPEG, WEBP, plain text or CSV.",
+                          "x-description-es": "PDF, PNG, JPEG, WEBP, texto o CSV."
+                        },
+                        "content_base64": {
+                          "type": "string",
+                          "minLength": 4,
+                          "maxLength": 131072,
+                          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+                          "description": "The file, base64-encoded with padding.",
+                          "x-description-es": "El archivo, codificado en base64 con relleno."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "content_type",
+                        "content_base64"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "responders": {
+                    "description": "Who is asked when the type lets each request choose, or there is no type. Without it, the team's admins are asked.",
+                    "x-description-es": "A quién se pregunta cuando el tipo deja elegir a cada solicitud, o no hay tipo. Sin este campo se pregunta a los administradores del equipo.",
+                    "type": "object",
+                    "properties": {
+                      "department_id": {
+                        "description": "A notification department of the team (`general` is the call-transfer team); its people are asked in its order. Takes precedence over member_ids.",
+                        "x-description-es": "Un departamento de avisos del equipo (`general` es el equipo de desvío de llamadas); se pregunta a sus personas en su orden. Tiene prioridad sobre member_ids.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "member_ids": {
+                        "description": "Up to 30 current members, asked in this order.",
+                        "x-description-es": "Hasta 30 miembros actuales, preguntados en este orden.",
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^mem_[0-9A-Za-z]+$",
+                          "description": "A current member of the selected team, using the id returned by members.list.",
+                          "x-description-es": "Un miembro actual del equipo seleccionado, con el identificador devuelto por members.list."
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "routing": {
+                    "description": "Overrides of the type's routing, or the routing of a request without a type.",
+                    "x-description-es": "Cambios sobre el reparto del tipo, o el reparto de una solicitud sin tipo.",
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "description": "one_by_one asks each responder in turn; everyone asks them all at once and the first answer counts.",
+                        "x-description-es": "one_by_one pregunta a cada persona por turnos; everyone pregunta a todas a la vez y cuenta la primera respuesta.",
+                        "type": "string",
+                        "enum": [
+                          "one_by_one",
+                          "everyone"
+                        ]
+                      },
+                      "step_minutes": {
+                        "description": "Minutes each turn waits, 1 to 10080.",
+                        "x-description-es": "Minutos que espera cada turno, de 1 a 10080.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10080
+                      },
+                      "escalate_to_admins": {
+                        "description": "After every responder passed, ask the team's admins once more.",
+                        "x-description-es": "Cuando todas las personas hayan pasado, pregunta una vez más a los administradores del equipo.",
+                        "type": "boolean"
+                      },
+                      "rotate": {
+                        "description": "one_by_one with a type only: start after whoever accepted the last request of that type.",
+                        "x-description-es": "Solo one_by_one con tipo: empieza después de quien aceptó la última solicitud de ese tipo.",
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "expires_hours": {
+                    "description": "The whole request ends as expired after this many hours, 1 to 720.",
+                    "x-description-es": "La solicitud termina como caducada tras estas horas, de 1 a 720.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720
+                  },
+                  "alert_plan_id": {
+                    "description": "A team alert plan (WhatsApp, call, email steps) used to reach responders beyond the app.",
+                    "x-description-es": "Un plan de avisos del equipo (pasos de WhatsApp, llamada o correo) para llegar a las personas más allá de la app.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "effects": {
+                    "description": "Overrides of what Totem does after the request ends.",
+                    "x-description-es": "Cambios sobre lo que hace Totem cuando termina la solicitud.",
+                    "type": "object",
+                    "properties": {
+                      "note_on_lead": {
+                        "description": "Write the outcome as a note on the lead.",
+                        "x-description-es": "Escribe el resultado como nota en el lead.",
+                        "type": "boolean"
+                      },
+                      "email_on_approval": {
+                        "description": "Send message to the lead when approved.",
+                        "x-description-es": "Envía message al lead cuando se aprueba.",
+                        "type": "boolean"
+                      },
+                      "alert_when_unanswered": {
+                        "description": "Alert the team's admins in the app when nobody answered or the request expired.",
+                        "x-description-es": "Avisa a los administradores del equipo en la app cuando nadie respondió o la solicitud caducó.",
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "metadata": {
+                    "description": "Up to 20 of your own string values, returned unchanged by decision_requests.get. Keys use letters, digits, dot, dash and underscore; values up to 500 characters. Never put secrets or contact data here.",
+                    "x-description-es": "Hasta 20 valores de texto propios, que decision_requests.get devuelve sin cambios. Las claves usan letras, dígitos, punto, guion y guion bajo; los valores, hasta 500 caracteres. No incluyas secretos ni datos de contacto.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false,
+                "description": "Ask named people on the selected team for a decision with a deadline. Source and actor are set by the server; member, department and lead ids must belong to the selected team.",
+                "x-description-es": "Pide una decisión con plazo a personas concretas del equipo seleccionado. El servidor fija el origen y el actor; los miembros, el departamento y el lead deben pertenecer al equipo seleccionado."
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Ask the team for a decision",
+            "x-description-es": "Pide una decisión al equipo",
+            "headers": {
+              "Totem-Request-Id": {
+                "$ref": "#/components/headers/TotemRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                },
+                "example": {
+                  "object": "operation",
+                  "id": "op_m3yGe1tkVy6hn3m9LH9m7e640wg0O",
+                  "status": "queued",
+                  "endpoint": "decision_requests.create",
+                  "created_at": "2026-10-01T09:30:00.000Z",
+                  "updated_at": "2026-10-01T09:30:00.000Z",
+                  "result": null,
+                  "error": null
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-totem-errors": [
+          "invalid_request",
+          "secret_key_in_browser",
+          "invalid_credentials",
+          "key_expired",
+          "insufficient_scope",
+          "plan_not_entitled",
+          "ip_not_allowed",
+          "capability_disabled",
+          "rate_limited",
+          "internal_error",
+          "api_disabled",
+          "service_unavailable",
+          "team_required",
+          "team_not_accessible",
+          "team_state_restricted",
+          "sector_restricted",
+          "capture_not_ready",
+          "idempotency_key_required",
+          "idempotency_key_reused",
+          "idempotency_in_progress",
+          "outcome_unknown",
+          "quota_exceeded"
+        ],
+        "x-totem-scopes": [
+          "decisions:write"
+        ],
+        "x-totem-rate-class": "write",
+        "x-totem-effect": "write",
+        "x-totem-tenant-binding": "team_header",
+        "x-totem-stability": "stable"
+      }
+    },
+    "/decision-requests/{id}": {
+      "get": {
+        "operationId": "decision_requests.get",
+        "tags": [
+          "decision_requests"
+        ],
+        "summary": "Get a decision request",
+        "x-summary-es": "Consulta una solicitud de decisión",
+        "description": "Returns a decision request this integration created in the selected team: its state, resolution, who decided and how, the final values and email when approved or accepted, what Totem did afterwards and your metadata. Requests created by people or by another integration answer `404 resource_missing`. It never returns lead contact data, responder phone numbers or answer links.",
+        "x-description-es": "Devuelve una solicitud creada por esta integración en el equipo seleccionado: su estado, el resultado, quién decidió y cómo, los valores y el correo finales si se aprobó o aceptó, lo que hizo Totem después y tus metadatos. Las solicitudes creadas por personas o por otra integración responden `404 resource_missing`. Nunca devuelve datos de contacto del lead, teléfonos de las personas ni enlaces de respuesta.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The decision request's public id.",
+            "x-description-es": "El identificador público de la solicitud.",
+            "schema": {
+              "type": "string",
+              "pattern": "^drq_[0-9A-Za-z]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TotemTeam"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get a decision request",
+            "x-description-es": "Consulta una solicitud de decisión",
+            "headers": {
+              "Totem-Request-Id": {
+                "$ref": "#/components/headers/TotemRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRequest"
+                },
+                "example": {
+                  "object": "decision_request",
+                  "id": "drq_m423Xy70UYKA7qToV8ptXW80qS9cm",
+                  "type_id": "quote",
+                  "type_name": "Quote",
+                  "preset": "approval",
+                  "title": "Approve the lawn quote for 120 m²",
+                  "reference": "Q-1042",
+                  "state": "resolved",
+                  "resolution": "approved",
+                  "created_at": "2026-10-01T09:30:00.000Z",
+                  "expires_at": "2026-10-08T09:30:00.000Z",
+                  "resolved_at": "2026-10-01T10:05:00.000Z",
+                  "assignee": null,
+                  "decided_by": "mem_h548E7UiYhutHhucVrQCzkM0eaea0",
+                  "comment": "Rounded the price down.",
+                  "via": "app",
+                  "final_fields": {
+                    "m2": "120",
+                    "total": "2350"
+                  },
+                  "final_message": {
+                    "subject": "Your lawn quote",
+                    "body": "Hello, here is your quote for 120 m²."
+                  },
+                  "effects": {
+                    "lead_note": "done",
+                    "email": "done",
+                    "email_review_reason": null
+                  },
+                  "metadata": {
+                    "quote_id": "Q-1042"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-totem-errors": [
+          "invalid_request",
+          "secret_key_in_browser",
+          "invalid_credentials",
+          "key_expired",
+          "insufficient_scope",
+          "plan_not_entitled",
+          "ip_not_allowed",
+          "capability_disabled",
+          "rate_limited",
+          "internal_error",
+          "api_disabled",
+          "service_unavailable",
+          "team_required",
+          "team_not_accessible",
+          "team_state_restricted",
+          "sector_restricted",
+          "capture_not_ready",
+          "resource_missing"
+        ],
+        "x-totem-scopes": [
+          "decisions:read"
+        ],
+        "x-totem-rate-class": "read",
+        "x-totem-effect": "read",
+        "x-totem-tenant-binding": "team_header",
+        "x-totem-stability": "stable"
+      }
+    },
+    "/decision-requests/{id}/cancel": {
+      "post": {
+        "operationId": "decision_requests.cancel",
+        "tags": [
+          "decision_requests"
+        ],
+        "summary": "Cancel a decision request",
+        "x-summary-es": "Cancela una solicitud de decisión",
+        "description": "Accepts cancellation of an open decision request this integration created, as a durable operation. Its pending alerts are withdrawn and `decision_request.resolved` follows with `cancelled`. Cancelling a request that already ended is safe and changes nothing; the receipt shows how it ended.",
+        "x-description-es": "Acepta cancelar una solicitud abierta creada por esta integración, como operación duradera. Se retiran sus avisos pendientes y llega `decision_request.resolved` con `cancelled`. Cancelar una solicitud que ya terminó es seguro y no cambia nada; el justificante muestra cómo terminó.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The decision request's public id.",
+            "x-description-es": "El identificador público de la solicitud.",
+            "schema": {
+              "type": "string",
+              "pattern": "^drq_[0-9A-Za-z]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TotemTeam"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "One unique visible-ASCII key per logical write; reuse exactly on retries and never retry outcome_unknown automatically.",
+            "x-description-es": "Una clave ASCII visible única por escritura lógica; reutilízala exactamente al reintentar y nunca reintentes outcome_unknown automáticamente.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false,
+                "description": "Cancel the open decision request named in the path. The JSON body is empty.",
+                "x-description-es": "Cancela la solicitud abierta indicada en la ruta. El cuerpo JSON está vacío."
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Cancel a decision request",
+            "x-description-es": "Cancela una solicitud de decisión",
+            "headers": {
+              "Totem-Request-Id": {
+                "$ref": "#/components/headers/TotemRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                },
+                "example": {
+                  "object": "operation",
+                  "id": "op_m3yGe1tkVy6hn3m9LH9m7e640wg0O",
+                  "status": "queued",
+                  "endpoint": "decision_requests.cancel",
+                  "created_at": "2026-10-01T09:30:00.000Z",
+                  "updated_at": "2026-10-01T09:30:00.000Z",
+                  "result": null,
+                  "error": null
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-totem-errors": [
+          "invalid_request",
+          "secret_key_in_browser",
+          "invalid_credentials",
+          "key_expired",
+          "insufficient_scope",
+          "plan_not_entitled",
+          "ip_not_allowed",
+          "capability_disabled",
+          "rate_limited",
+          "internal_error",
+          "api_disabled",
+          "service_unavailable",
+          "team_required",
+          "team_not_accessible",
+          "team_state_restricted",
+          "sector_restricted",
+          "capture_not_ready",
+          "idempotency_key_required",
+          "idempotency_key_reused",
+          "idempotency_in_progress",
+          "outcome_unknown",
+          "quota_exceeded",
+          "resource_missing"
+        ],
+        "x-totem-scopes": [
+          "decisions:write"
+        ],
+        "x-totem-rate-class": "write",
+        "x-totem-effect": "write",
         "x-totem-tenant-binding": "team_header",
         "x-totem-stability": "stable"
       }
@@ -12696,6 +13362,12 @@
             "items": {
               "type": "object",
               "properties": {
+                "service_slug": {
+                  "description": "Configured service ID shown in Booking settings.",
+                  "x-description-es": "ID del servicio mostrado en los ajustes de citas.",
+                  "type": "string",
+                  "maxLength": 64
+                },
                 "service_id": {
                   "type": "string",
                   "description": "Actual current service ID, shared with availability.",
@@ -15970,6 +16642,229 @@
             "description": "Explicitly granted canonical customer payment evidence. Opaque display ids never authorize an action; incomplete never means unpaid.",
             "x-description-es": "Evidencia canónica de pagos del cliente con autorización explícita. Los identificadores opacos de visualización nunca autorizan acciones; incompleto nunca significa impagado."
           },
+          "holded_records": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "verification_required",
+                  "not_verified",
+                  "unavailable",
+                  "ok"
+                ],
+                "description": "Outcome of the customer consultation.",
+                "x-description-es": "Resultado de la consulta del cliente."
+              },
+              "estimates": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "items": {
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "reference": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "description": "Quote number visible to the customer.",
+                              "x-description-es": "Número de presupuesto visible para el cliente."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "accepted",
+                                "partial",
+                                "cancelled",
+                                "rejected",
+                                "overdue"
+                              ],
+                              "description": "Current quote status.",
+                              "x-description-es": "Estado actual del presupuesto."
+                            },
+                            "date": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Issue date when available.",
+                              "x-description-es": "Fecha de emisión cuando está disponible."
+                            },
+                            "validUntil": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Expiry date when available.",
+                              "x-description-es": "Fecha de vencimiento cuando está disponible."
+                            },
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 24
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Total as a decimal string when available.",
+                              "x-description-es": "Total como cadena decimal cuando está disponible."
+                            },
+                            "currency": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 3,
+                                  "maxLength": 3
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Currency code when available.",
+                              "x-description-es": "Código de moneda cuando está disponible."
+                            }
+                          },
+                          "required": [
+                            "reference",
+                            "status",
+                            "date",
+                            "validUntil",
+                            "total",
+                            "currency"
+                          ]
+                        },
+                        "description": "Up to five recent approved quotes.",
+                        "x-description-es": "Hasta cinco presupuestos aprobados recientes."
+                      },
+                      "complete": {
+                        "type": "boolean",
+                        "description": "Whether the quote list is complete.",
+                        "x-description-es": "Indica si la lista de presupuestos está completa."
+                      }
+                    },
+                    "required": [
+                      "items",
+                      "complete"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The verified customer’s approved quotes, when available.",
+                "x-description-es": "Presupuestos aprobados del cliente verificado, cuando están disponibles."
+              },
+              "cases": {
+                "anyOf": [
+                  {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "project",
+                            "opportunity"
+                          ],
+                          "description": "Type of case shared by the team.",
+                          "x-description-es": "Tipo de caso que comparte el equipo."
+                        },
+                        "reference": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Case reference when available.",
+                          "x-description-es": "Referencia del caso cuando está disponible."
+                        },
+                        "title": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Case name when available.",
+                          "x-description-es": "Nombre del caso cuando está disponible."
+                        },
+                        "status": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "archived",
+                                "open",
+                                "won",
+                                "lost"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Known case status, or null if not available for this record.",
+                          "x-description-es": "Estado conocido del caso o null si el registro no lo ofrece."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "reference",
+                        "title",
+                        "status"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cases shared with the verified customer, when available.",
+                "x-description-es": "Casos compartidos con el cliente verificado, cuando están disponibles."
+              },
+              "casesComplete": {
+                "type": "boolean",
+                "description": "Whether every shared case could be read.",
+                "x-description-es": "Indica si se pudieron consultar todos los casos compartidos."
+              }
+            },
+            "required": [
+              "status",
+              "estimates",
+              "cases",
+              "casesComplete"
+            ],
+            "description": "Only records explicitly shared with this verified customer. No Holded contact ID, internal case notes or attachments.",
+            "x-description-es": "Solo los registros compartidos con este cliente verificado. Sin identificadores de contacto de Holded, notas internas ni archivos."
+          },
           "coverage": {
             "type": "object",
             "properties": {
@@ -16519,6 +17414,406 @@
           }
         ]
       },
+      "DecisionRequest": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "decision_request",
+            "description": "Always decision_request.",
+            "x-description-es": "Siempre decision_request."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^drq_[0-9A-Za-z]+$",
+            "description": "Opaque decision request id bound to its team and incarnation; never parse it.",
+            "x-description-es": "Identificador opaco de la solicitud ligado a su equipo y encarnación; no lo interpretes."
+          },
+          "type_id": {
+            "description": "The request type, or null without one.",
+            "x-description-es": "El tipo de solicitud, o null si no tiene.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type_name": {
+            "type": "string",
+            "description": "The label responders saw.",
+            "x-description-es": "La etiqueta que vieron las personas."
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "approval",
+              "assignment"
+            ],
+            "description": "approval or assignment.",
+            "x-description-es": "approval o assignment."
+          },
+          "title": {
+            "type": "string",
+            "description": "What had to be decided.",
+            "x-description-es": "Qué había que decidir."
+          },
+          "reference": {
+            "description": "Your reference, or null.",
+            "x-description-es": "Tu referencia, o null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "description": "open while people are being asked; resolved once it ended.",
+            "x-description-es": "open mientras se pregunta a las personas; resolved cuando ha terminado."
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected",
+                  "accepted",
+                  "unanswered",
+                  "expired",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended: approved, rejected, accepted, unanswered (everyone declined or stayed silent), expired or cancelled; null while open.",
+            "x-description-es": "Cómo terminó: approved, rejected, accepted, unanswered (todas rechazaron o no respondieron), expired o cancelled; null mientras está abierta."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the request was created, in UTC.",
+            "x-description-es": "Cuándo se creó la solicitud, en UTC."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the request ends as expired if nobody decided, in UTC.",
+            "x-description-es": "Cuándo termina como caducada si nadie decidió, en UTC."
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended, in UTC; null while open.",
+            "x-description-es": "Cuándo terminó, en UTC; null mientras está abierta."
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^mem_[0-9A-Za-z]+$",
+                "description": "A current member of the selected team, using the id returned by members.list.",
+                "x-description-es": "Un miembro actual del equipo seleccionado, con el identificador devuelto por members.list."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Assignment only: the member who accepted the job (or whom the type's policy picked); otherwise null.",
+            "x-description-es": "Solo encargos: el miembro que aceptó el trabajo (o el que eligió la política del tipo); si no, null."
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^mem_[0-9A-Za-z]+$",
+                    "description": "A current member of the selected team, using the id returned by members.list.",
+                    "x-description-es": "Un miembro actual del equipo seleccionado, con el identificador devuelto por members.list."
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "policy",
+                      "system",
+                      "integration"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who ended it: the deciding member, policy (the type decided alone), system (deadlines, nobody left to ask) or integration (cancelled through the API); null while open.",
+            "x-description-es": "Quién la terminó: el miembro que decidió, policy (el tipo decidió solo), system (plazos, no quedaba nadie a quien preguntar) o integration (cancelada desde la API); null mientras está abierta."
+          },
+          "comment": {
+            "description": "The deciding answer's comment, or null.",
+            "x-description-es": "El comentario de la respuesta que decidió, o null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "app",
+                  "link",
+                  "admin",
+                  "call"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the deciding answer came from: the app, the signed response link, an admin answering for the team, or the alert call; null when no person decided.",
+            "x-description-es": "De dónde llegó la respuesta que decidió: la app, el enlace firmado de respuesta, un administrador en nombre del equipo o la llamada de aviso; null si no decidió una persona."
+          },
+          "final_fields": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Approved or accepted only: every field key with its final value, including the responder's corrections; otherwise null.",
+            "x-description-es": "Solo aprobadas o aceptadas: cada clave con su valor final, incluidas las correcciones de la persona; si no, null."
+          },
+          "final_message": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "description": "Final email subject.",
+                    "x-description-es": "Asunto final del correo."
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "Final email body.",
+                    "x-description-es": "Cuerpo final del correo."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "body"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Approved or accepted only, with a message: the email as approved; otherwise null.",
+            "x-description-es": "Solo aprobadas o aceptadas y con mensaje: el correo tal como se aprobó; si no, null."
+          },
+          "effects": {
+            "type": "object",
+            "properties": {
+              "lead_note": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "done",
+                  "skipped",
+                  "needs_review"
+                ],
+                "description": "The outcome note on the lead.",
+                "x-description-es": "La nota del resultado en el lead."
+              },
+              "email": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "done",
+                  "skipped",
+                  "needs_review"
+                ],
+                "description": "The approved email to the lead; done means sent, needs_review means a person must send it.",
+                "x-description-es": "El correo aprobado al lead; done significa enviado y needs_review que una persona debe enviarlo."
+              },
+              "email_review_reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_]{1,64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Why the email needs review, such as email_missing_address or email_opted_out; otherwise null.",
+                "x-description-es": "Por qué el correo necesita revisión, como email_missing_address o email_opted_out; si no, null."
+              }
+            },
+            "required": [
+              "lead_note",
+              "email",
+              "email_review_reason"
+            ],
+            "description": "What Totem did after the request ended.",
+            "x-description-es": "Lo que hizo Totem cuando terminó la solicitud."
+          },
+          "metadata": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The metadata this integration sent, unchanged.",
+            "x-description-es": "Los metadatos que envió esta integración, sin cambios."
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "type_id",
+          "type_name",
+          "preset",
+          "title",
+          "reference",
+          "state",
+          "resolution",
+          "created_at",
+          "expires_at",
+          "resolved_at",
+          "assignee",
+          "decided_by",
+          "comment",
+          "via",
+          "final_fields",
+          "final_message",
+          "effects",
+          "metadata"
+        ],
+        "description": "A decision request this integration created, without lead contact data, responder phone numbers or answer links.",
+        "x-description-es": "Una solicitud creada por esta integración, sin datos de contacto del lead, teléfonos de las personas ni enlaces de respuesta.",
+        "examples": [
+          {
+            "object": "decision_request",
+            "id": "drq_m423Xy70UYKA7qToV8ptXW80qS9cm",
+            "type_id": "quote",
+            "type_name": "Quote",
+            "preset": "approval",
+            "title": "Approve the lawn quote for 120 m²",
+            "reference": "Q-1042",
+            "state": "resolved",
+            "resolution": "approved",
+            "created_at": "2026-10-01T09:30:00.000Z",
+            "expires_at": "2026-10-08T09:30:00.000Z",
+            "resolved_at": "2026-10-01T10:05:00.000Z",
+            "assignee": null,
+            "decided_by": "mem_h548E7UiYhutHhucVrQCzkM0eaea0",
+            "comment": "Rounded the price down.",
+            "via": "app",
+            "final_fields": {
+              "m2": "120",
+              "total": "2350"
+            },
+            "final_message": {
+              "subject": "Your lawn quote",
+              "body": "Hello, here is your quote for 120 m²."
+            },
+            "effects": {
+              "lead_note": "done",
+              "email": "done",
+              "email_review_reason": null
+            },
+            "metadata": {
+              "quote_id": "Q-1042"
+            }
+          }
+        ]
+      },
+      "DecisionRequestReceipt": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "decision_request_receipt",
+            "description": "Always decision_request_receipt.",
+            "x-description-es": "Siempre decision_request_receipt."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^drq_[0-9A-Za-z]+$",
+            "description": "Opaque decision request id bound to its team and incarnation; never parse it.",
+            "x-description-es": "Identificador opaco de la solicitud ligado a su equipo y encarnación; no lo interpretes."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "description": "open while people are being asked; resolved once it ended.",
+            "x-description-es": "open mientras se pregunta a las personas; resolved cuando ha terminado."
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected",
+                  "accepted",
+                  "unanswered",
+                  "expired",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended: approved, rejected, accepted, unanswered (everyone declined or stayed silent), expired or cancelled; null while open.",
+            "x-description-es": "Cómo terminó: approved, rejected, accepted, unanswered (todas rechazaron o no respondieron), expired o cancelled; null mientras está abierta."
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "state",
+          "resolution"
+        ],
+        "description": "Minimal decision request receipt, as the operation recorded it. A type that decides by policy is already resolved here.",
+        "x-description-es": "Justificante mínimo de la solicitud, tal como lo registró la operación. Un tipo que decide por política ya llega resuelto.",
+        "examples": [
+          {
+            "object": "decision_request_receipt",
+            "id": "drq_m423Xy70UYKA7qToV8ptXW80qS9cm",
+            "state": "open",
+            "resolution": null
+          }
+        ]
+      },
       "Event": {
         "type": "object",
         "properties": {
@@ -16543,7 +17838,8 @@
               "booking.created",
               "booking.rescheduled",
               "booking.cancelled",
-              "assistant_run.completed"
+              "assistant_run.completed",
+              "decision_request.resolved"
             ],
             "description": "Captured lifecycle transition, distinct from acceptance of an asynchronous request.",
             "x-description-es": "Transición de estado capturada, distinta de la aceptación de una solicitud asíncrona."
@@ -16553,7 +17849,8 @@
             "enum": [
               "operation",
               "call",
-              "booking"
+              "booking",
+              "decision_request"
             ],
             "description": "Kind of retained resource referenced by this event.",
             "x-description-es": "Tipo de recurso conservado al que se refiere este evento."
@@ -16577,6 +17874,12 @@
                 "pattern": "^bkg_[0-9A-Za-z]+$",
                 "description": "Authorized retained booking ID.",
                 "x-description-es": "Identificador de cita conservada y autorizada."
+              },
+              {
+                "type": "string",
+                "pattern": "^drq_[0-9A-Za-z]+$",
+                "description": "Decision request created by this integration.",
+                "x-description-es": "Solicitud de decisión creada por esta integración."
               }
             ],
             "description": "Current opaque ID of the exact retained resource incarnation.",
@@ -16593,10 +17896,15 @@
               "ready",
               "unavailable",
               "created",
-              "rescheduled"
+              "rescheduled",
+              "approved",
+              "rejected",
+              "accepted",
+              "unanswered",
+              "expired"
             ],
-            "description": "Captured metadata status; outcome_unknown must be reconciled before repeating an effect.",
-            "x-description-es": "Estado de metadatos capturado; outcome_unknown exige conciliar el resultado antes de repetir un efecto."
+            "description": "Captured metadata status; outcome_unknown must be reconciled before repeating an effect. For decision_request.resolved it is the resolution: approved, rejected, accepted, unanswered, expired or cancelled.",
+            "x-description-es": "Estado de metadatos capturado; outcome_unknown exige conciliar el resultado antes de repetir un efecto. En decision_request.resolved es el resultado: approved, rejected, accepted, unanswered, expired o cancelled."
           },
           "occurred_at": {
             "type": "string",
@@ -23523,6 +24831,8 @@
                 "referrals:write",
                 "quotes:write",
                 "assistants:run",
+                "decisions:write",
+                "decisions:read",
                 "crm:custom_values:read",
                 "crm:custom_values:write",
                 "knowledge:read",
@@ -24152,6 +25462,8 @@
               "tasks.create",
               "tasks.complete",
               "notifications.create",
+              "decision_requests.create",
+              "decision_requests.cancel",
               "bookings.create",
               "bookings.cancel",
               "bookings.reschedule",
@@ -24189,6 +25501,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/NotificationReceipt"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DecisionRequestReceipt"
                   },
                   {
                     "$ref": "#/components/schemas/BookingReceipt"

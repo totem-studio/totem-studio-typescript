@@ -203,7 +203,7 @@ test('generated types compile and behave: open responses, closed discriminators 
     { type: 'object', properties: { type: { type: 'string', enum: ['created', 'deleted'] }, actor: { type: 'string', enum: ['human', 'ai'] } }, required: ['type', 'actor'] },
     { type: 'object', properties: { type: { const: 'moved' }, actor: { type: 'string', enum: ['human', 'ai'] }, to: { type: 'string' } }, required: ['type', 'actor', 'to'] },
   ] };
-  document.components.schemas.OpaqueIds = { type: 'object', properties: { task: { type: 'string', pattern: '^task_[0-9A-Za-z]+$' }, operation: { type: 'string', pattern: '^op_[0-9A-Za-z]+$' }, ordinary: { type: 'string', pattern: '^other_[0-9A-Za-z]+$' } }, required: ['task', 'operation', 'ordinary'] };
+  document.components.schemas.OpaqueIds = { type: 'object', properties: { task: { type: 'string', pattern: '^task_[0-9A-Za-z]+$' }, operation: { type: 'string', pattern: '^op_[0-9A-Za-z]+$' }, decision: { type: 'string', pattern: '^drq_[0-9A-Za-z]+$' }, ordinary: { type: 'string', pattern: '^other_[0-9A-Za-z]+$' } }, required: ['task', 'operation', 'decision', 'ordinary'] };
   const directory = await mkdtemp(join(tmpdir(), 'totem-sdk-generator-'));
   context.after(() => rm(directory, { recursive: true, force: true }));
   for (const [file, content] of Object.entries(generate(document, options))) await writeFile(join(directory, file), content);
@@ -222,12 +222,14 @@ const emptyBody: OperationContracts['things.write']['body'] = {}
 const extraBody: OperationContracts['things.write']['body'] = { actor: 'self' }
 // @ts-expect-error an empty closed JSON object is not a primitive
 const primitiveBody: OperationContracts['things.write']['body'] = 1
-const opaqueIds: OpaqueIds = { task: 'task_ABC123', operation: 'op_DEF456', ordinary: 'any string' }
+const opaqueIds: OpaqueIds = { task: 'task_ABC123', operation: 'op_DEF456', decision: 'drq_GHI789', ordinary: 'any string' }
+// @ts-expect-error decision request ids cannot be task ids
+const wrongDecisionId: OpaqueIds['decision'] = 'task_GHI789'
 // @ts-expect-error task ids cannot be operation ids
 const wrongTaskId: OpaqueIds['task'] = 'op_ABC123'
 // @ts-expect-error operation ids cannot be task ids
 const wrongOperationId: OpaqueIds['operation'] = 'task_DEF456'
-void future; void actor; void unknownType; void filter; void cursor; void emptyBody; void extraBody; void primitiveBody; void opaqueIds; void wrongTaskId; void wrongOperationId
+void future; void actor; void unknownType; void filter; void cursor; void emptyBody; void extraBody; void primitiveBody; void opaqueIds; void wrongTaskId; void wrongOperationId; void wrongDecisionId
 `);
   await writeFile(join(directory, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noEmit: true, module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2023', skipLibCheck: true }, include: ['*.ts'] }));
   const tsc = new URL('../node_modules/typescript/bin/tsc', import.meta.url);

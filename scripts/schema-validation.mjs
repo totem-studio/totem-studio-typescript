@@ -17,7 +17,7 @@ export class ResponseValidationError extends Error {
   }
 }
 const annotations = new Set(['description', 'examples', 'example', 'format', 'default', 'deprecated', 'title']);
-const supported = new Set(['$ref', 'type', 'properties', 'required', 'additionalProperties', 'items', 'anyOf', 'oneOf', 'allOf', 'enum', 'const', 'pattern', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'minLength', 'maxLength', 'minItems', 'maxItems']);
+const supported = new Set(['$ref', 'type', 'properties', 'required', 'additionalProperties', 'propertyNames', 'items', 'anyOf', 'oneOf', 'allOf', 'enum', 'const', 'pattern', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'minLength', 'maxLength', 'minItems', 'maxItems']);
 const fail = (code, path) => { throw new ResponseValidationError(code, path); };
 
 /** Date-only values use Gregorian calendar arithmetic, never a host timezone. */
@@ -88,6 +88,8 @@ export function validateResponse(value, schema, document, { closed = false } = {
     }
     if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
       for (const key of schema.required ?? []) if (!Object.hasOwn(value, key)) fail('required', `${path}.${key}`);
+      // A key is checked as a string; its diagnostic path never names it.
+      if (schema.propertyNames !== undefined) for (const key of Object.keys(value)) check(key, schema.propertyNames, `${path}.*`);
       for (const [key, child] of Object.entries(schema.properties ?? {})) if (Object.hasOwn(value, key)) check(value[key], child, `${path}.${key}`);
       for (const key of Object.keys(value)) {
         if (Object.hasOwn(schema.properties ?? {}, key)) continue;

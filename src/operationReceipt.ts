@@ -35,6 +35,10 @@ export function matchesOperationReceipt(value: unknown, operationId: string, pat
     } else if (value.endpoint === 'tasks.create' || value.endpoint === 'tasks.complete') {
       if (value.result.object !== 'task_receipt' || !opaque(value.result.id, 'task') || !token(value.result.status)
         || operationId === 'tasks.complete' && value.result.id !== path?.id) return false
+    } else if (value.endpoint === 'decision_requests.create' || value.endpoint === 'decision_requests.cancel') {
+      if (value.result.object !== 'decision_request_receipt' || !opaque(value.result.id, 'drq') || !token(value.result.state)
+        || !(value.result.resolution === null || token(value.result.resolution))
+        || operationId === 'decision_requests.cancel' && value.result.id !== path?.id) return false
     } else if (['bookings.create', 'bookings.cancel', 'bookings.reschedule', 'bookingPayments.sendLink'].includes(String(value.endpoint))) {
       if (value.result.object === 'booking_payment_receipt') {
         if (!['bookings.create', 'bookingPayments.sendLink'].includes(String(value.endpoint)) || !reference(value.result.reference, 'tcal1')

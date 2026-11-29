@@ -3,6 +3,19 @@
 The SDK follows the Totem API contract. Each entry lists what changed and
 what to adapt.
 
+## Unreleased
+
+- Adds `client.decisionRequests.create`, `get` and `cancel` for
+  `POST /decision-requests`, `GET /decision-requests/{id}` and
+  `POST /decision-requests/{id}/cancel`, generated from the 73-operation
+  contract. Create and cancel return durable operations; their receipts are
+  checked like task receipts (a `drq_` id, and the cancelled request's own id).
+- Types `DecisionRequest`, `DecisionRequestReceipt`, `DecisionRequestId`
+  (`drq_${string}`) and `DecisionRequestCreateBody`; the event feed adds
+  `decision_request.resolved`.
+- Requires `decisions:write` / `decisions:read`, which only new `operations`
+  integrations receive; existing keys keep their permissions.
+
 ## 1.1.0 (2026-11-06)
 
 - `leads.upsert` accepts `initial_custom_values` for ordinary integrations to set

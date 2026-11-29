@@ -1,4 +1,4 @@
-import type { Board, FeedItem, Operation, OperationContracts, TaskReceipt } from './generated/schema.js'
+import type { Board, DecisionRequestReceipt, FeedItem, Operation, OperationContracts, TaskReceipt } from './generated/schema.js'
 import type { errorCatalogue, operationDefinitions } from './generated/operations.js'
 
 /** Every component schema as a named type (`Lead`, `LeadDetail`, `FeedItem`, …), `Schemas`, `TotemErrorCode` and `ErrorAction`. */
@@ -17,6 +17,10 @@ export type TaskCreateBody = BodyOf<'tasks.create'>
 export type TaskCompleteBody = BodyOf<'tasks.complete'>
 /** The cancellation request is an empty JSON object. */
 export type OperationCancelBody = BodyOf<'operations.cancel'>
+/** Opaque decision request id (`drq_…`) from an operation's receipt or a `decision_request.resolved` event. Pass it unchanged. */
+export type DecisionRequestId = DecisionRequestReceipt['id']
+/** Ask named team members for an approval or to take a job; source and actor are server-controlled. */
+export type DecisionRequestCreateBody = BodyOf<'decision_requests.create'>
 /** Source-bound processor callbacks; these grants are excluded from ordinary integration profiles. */
 export type CallAnalysisUpdateBody = BodyOf<'call.analysis.update'>
 export type MeetingAnalysisUpdateBody = BodyOf<'meeting.analysis.update'>

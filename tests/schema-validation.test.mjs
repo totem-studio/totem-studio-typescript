@@ -30,6 +30,7 @@ for (const [label, schema, value, code] of [
   ['wrong type', { type: 'string' }, 3, 'type'],
   ['fractional integer', { type: 'integer' }, 1.5, 'type'],
   ['pattern mismatch', { type: 'string', pattern: '^lead_[A-Za-z0-9]+$' }, 'lead_../sensitive', 'pattern'],
+  ['map key outside its name schema', { type: 'object', propertyNames: { type: 'string', pattern: '^[a-z]+$' }, additionalProperties: { type: 'string' } }, { 'sensitive key': 'x' }, 'pattern'],
   ['impossible birthday day', { type: 'string', format: 'date' }, '2001-02-29', 'date'],
   ['non-leap century date', { type: 'string', format: 'date' }, '1900-02-29', 'date'],
   ['thirty-first of April', { type: 'string', format: 'date' }, '2000-04-31', 'date'],
@@ -76,6 +77,8 @@ test('closed-world mode rejects an undeclared field at its parent path, without 
   });
   // A free-form map stays open in closed-world mode.
   validateResponse({ any_key: 'x' }, { type: 'object', additionalProperties: { type: 'string' } }, doc, { closed: true });
+  // String-named maps, as the contract emits for metadata and option values.
+  validateResponse({ quote_id: 'x' }, { type: 'object', propertyNames: { type: 'string' }, additionalProperties: { type: 'string' } }, doc, { closed: true });
 });
 test('every published operation example passes closed-world validation', async () => {
   const document = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url), 'utf8'));

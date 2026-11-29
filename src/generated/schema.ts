@@ -451,6 +451,8 @@ export interface Schemas {
 "object": "booking_service_options";
 /** Current permitted services in this page. */
 "data": Array<{
+/** Configured service ID shown in Booking settings. */
+"service_slug"?: string;
 /** Actual current service ID, shared with availability. */
 "service_id": string;
 /** Configured service name. */
@@ -1148,6 +1150,44 @@ export interface Schemas {
 "createdAtHuman"?: string
 }>
 } | null);
+/** Only records explicitly shared with this verified customer. No Holded contact ID, internal case notes or attachments. */
+"holded_records"?: {
+/** Outcome of the customer consultation. */
+"status": (("verification_required" | "not_verified" | "unavailable" | "ok") | (string & {}));
+/** The verified customer’s approved quotes, when available. */
+"estimates": ({
+/** Up to five recent approved quotes. */
+"items": Array<{
+/** Quote number visible to the customer. */
+"reference": string;
+/** Current quote status. */
+"status": (("pending" | "accepted" | "partial" | "cancelled" | "rejected" | "overdue") | (string & {}));
+/** Issue date when available. */
+"date": (string | null);
+/** Expiry date when available. */
+"validUntil": (string | null);
+/** Total as a decimal string when available. */
+"total": (string | null);
+/** Currency code when available. */
+"currency": (string | null)
+}>;
+/** Whether the quote list is complete. */
+"complete": boolean
+} | null);
+/** Cases shared with the verified customer, when available. */
+"cases": (Array<{
+/** Type of case shared by the team. */
+"kind": (("project" | "opportunity") | (string & {}));
+/** Case reference when available. */
+"reference": (string | null);
+/** Case name when available. */
+"title": (string | null);
+/** Known case status, or null if not available for this record. */
+"status": ((("archived" | "open" | "won" | "lost") | (string & {})) | null)
+}> | null);
+/** Whether every shared case could be read. */
+"casesComplete": boolean
+};
 /** Explicit coverage for every independently authorized content section. */
 "coverage": {
 /** Coverage of this exact requested section; unavailable is never an empty history. */
@@ -1236,19 +1276,89 @@ export interface Schemas {
 "lead_automation_json": (string | null)
 } | null)
 };
+/** A decision request this integration created, without lead contact data, responder phone numbers or answer links. */
+"DecisionRequest": {
+/** Always decision_request. */
+"object": "decision_request";
+/** Opaque decision request id bound to its team and incarnation; never parse it. */
+"id": `drq_${string}`;
+/** The request type, or null without one. */
+"type_id": (string | null);
+/** The label responders saw. */
+"type_name": string;
+/** approval or assignment. */
+"preset": (("approval" | "assignment") | (string & {}));
+/** What had to be decided. */
+"title": string;
+/** Your reference, or null. */
+"reference": (string | null);
+/** open while people are being asked; resolved once it ended. */
+"state": (("open" | "resolved") | (string & {}));
+/** How it ended: approved, rejected, accepted, unanswered (everyone declined or stayed silent), expired or cancelled; null while open. */
+"resolution": ((("approved" | "rejected" | "accepted" | "unanswered" | "expired" | "cancelled") | (string & {})) | null);
+/** When the request was created, in UTC. */
+"created_at": string;
+/** When the request ends as expired if nobody decided, in UTC. */
+"expires_at": string;
+/** When it ended, in UTC; null while open. */
+"resolved_at": (string | null);
+/** Assignment only: the member who accepted the job (or whom the type's policy picked); otherwise null. */
+"assignee": (string | null);
+/** Who ended it: the deciding member, policy (the type decided alone), system (deadlines, nobody left to ask) or integration (cancelled through the API); null while open. */
+"decided_by": ((("policy" | "system" | "integration") | (string & {})) | null);
+/** The deciding answer's comment, or null. */
+"comment": (string | null);
+/** Where the deciding answer came from: the app, the signed response link, an admin answering for the team, or the alert call; null when no person decided. */
+"via": ((("app" | "link" | "admin" | "call") | (string & {})) | null);
+/** Approved or accepted only: every field key with its final value, including the responder's corrections; otherwise null. */
+"final_fields": ({
+[key: string]: string
+} | null);
+/** Approved or accepted only, with a message: the email as approved; otherwise null. */
+"final_message": ({
+/** Final email subject. */
+"subject": string;
+/** Final email body. */
+"body": string
+} | null);
+/** What Totem did after the request ended. */
+"effects": {
+/** The outcome note on the lead. */
+"lead_note": (("pending" | "done" | "skipped" | "needs_review") | (string & {}));
+/** The approved email to the lead; done means sent, needs_review means a person must send it. */
+"email": (("pending" | "done" | "skipped" | "needs_review") | (string & {}));
+/** Why the email needs review, such as email_missing_address or email_opted_out; otherwise null. */
+"email_review_reason": (string | null)
+};
+/** The metadata this integration sent, unchanged. */
+"metadata": {
+[key: string]: string
+}
+};
+/** Minimal decision request receipt, as the operation recorded it. A type that decides by policy is already resolved here. */
+"DecisionRequestReceipt": {
+/** Always decision_request_receipt. */
+"object": "decision_request_receipt";
+/** Opaque decision request id bound to its team and incarnation; never parse it. */
+"id": `drq_${string}`;
+/** open while people are being asked; resolved once it ended. */
+"state": (("open" | "resolved") | (string & {}));
+/** How it ended: approved, rejected, accepted, unanswered (everyone declined or stayed silent), expired or cancelled; null while open. */
+"resolution": ((("approved" | "rejected" | "accepted" | "unanswered" | "expired" | "cancelled") | (string & {})) | null)
+};
 "Event": {
 /** Always event. */
 "object": "event";
 /** Stable opaque transition identity; deduplicate deliveries by this value. */
 "id": string;
 /** Captured lifecycle transition, distinct from acceptance of an asynchronous request. */
-"name": (("operation.completed" | "call.completed" | "call.analysis_completed" | "booking.created" | "booking.rescheduled" | "booking.cancelled" | "assistant_run.completed") | (string & {}));
+"name": (("operation.completed" | "call.completed" | "call.analysis_completed" | "booking.created" | "booking.rescheduled" | "booking.cancelled" | "assistant_run.completed" | "decision_request.resolved") | (string & {}));
 /** Kind of retained resource referenced by this event. */
-"resource_type": (("operation" | "call" | "booking") | (string & {}));
+"resource_type": (("operation" | "call" | "booking" | "decision_request") | (string & {}));
 /** Current opaque ID of the exact retained resource incarnation. */
-"resource_id": (`op_${string}` | string | string);
-/** Captured metadata status; outcome_unknown must be reconciled before repeating an effect. */
-"status": (("succeeded" | "failed" | "cancelled" | "outcome_unknown" | "completed" | "ready" | "unavailable" | "created" | "rescheduled") | (string & {}));
+"resource_id": (`op_${string}` | string | string | `drq_${string}`);
+/** Captured metadata status; outcome_unknown must be reconciled before repeating an effect. For decision_request.resolved it is the resolution: approved, rejected, accepted, unanswered, expired or cancelled. */
+"status": (("succeeded" | "failed" | "cancelled" | "outcome_unknown" | "completed" | "ready" | "unavailable" | "created" | "rescheduled" | "approved" | "rejected" | "accepted" | "unanswered" | "expired") | (string & {}));
 /** Source transition time in UTC. */
 "occurred_at": string
 };
@@ -2561,7 +2671,7 @@ export interface Schemas {
 /** The teams this key reads today. Their details are in `GET /v1/teams`. */
 "teams": Array<string>;
 /** The key’s explicitly granted scopes; old read-only keys never gain writes or note content implicitly. */
-"scopes": Array<(("teams:read" | "crm:read" | "calls:read" | "messages:read" | "calendar:read" | "crm:write" | "crm:notes:read" | "tasks:write" | "notifications:write" | "notifications:incidents:write" | "calendar:availability:read" | "calendar:write" | "calendar:payments:read" | "calendar:payment_links:send" | "messages:send" | "crm:context:read" | "events:read" | "crm:scheduled_contacts:write" | "crm:handoff:write" | "calls:write" | "referrals:write" | "quotes:write" | "assistants:run" | "crm:custom_values:read" | "crm:custom_values:write" | "knowledge:read" | "messages:content:read" | "calls:transcripts:read" | "calls:recordings:read" | "attachments:read" | "library:read" | "catalog:read" | "payments:read" | "calls:analysis:write" | "calendar:analysis:write") | (string & {}))>
+"scopes": Array<(("teams:read" | "crm:read" | "calls:read" | "messages:read" | "calendar:read" | "crm:write" | "crm:notes:read" | "tasks:write" | "notifications:write" | "notifications:incidents:write" | "calendar:availability:read" | "calendar:write" | "calendar:payments:read" | "calendar:payment_links:send" | "messages:send" | "crm:context:read" | "events:read" | "crm:scheduled_contacts:write" | "crm:handoff:write" | "calls:write" | "referrals:write" | "quotes:write" | "assistants:run" | "decisions:write" | "decisions:read" | "crm:custom_values:read" | "crm:custom_values:write" | "knowledge:read" | "messages:content:read" | "calls:transcripts:read" | "calls:recordings:read" | "attachments:read" | "library:read" | "catalog:read" | "payments:read" | "calls:analysis:write" | "calendar:analysis:write") | (string & {}))>
 };
 /** A team member, by display name only: Totem exports no email, phone or role. */
 "Member": {
@@ -2677,7 +2787,7 @@ export interface Schemas {
 /** Durable operation state; outcome_unknown must be reconciled before repeating the effect. */
 "status": (("queued" | "running" | "succeeded" | "failed" | "cancelled" | "outcome_unknown") | (string & {}));
 /** The original endpoint executed by this operation. */
-"endpoint": (("tasks.create" | "tasks.complete" | "notifications.create" | "bookings.create" | "bookings.cancel" | "bookings.reschedule" | "bookingPayments.sendLink" | "messages.send" | "messages.requestInfo" | "messages.prepareReply" | "calls.start" | "library.send" | "catalog.send" | "quotes.recordOutcome" | "assistants.run") | (string & {}));
+"endpoint": (("tasks.create" | "tasks.complete" | "notifications.create" | "decision_requests.create" | "decision_requests.cancel" | "bookings.create" | "bookings.cancel" | "bookings.reschedule" | "bookingPayments.sendLink" | "messages.send" | "messages.requestInfo" | "messages.prepareReply" | "calls.start" | "library.send" | "catalog.send" | "quotes.recordOutcome" | "assistants.run") | (string & {}));
 /** When this operation was accepted, in UTC. */
 "created_at": string;
 /** When its current state was recorded, in UTC. */
@@ -2704,6 +2814,15 @@ export interface Schemas {
 };
 /** Notification status recorded by the operation. */
 "status": ("new" | "archived")
+} | {
+/** Always decision_request_receipt. */
+"object": "decision_request_receipt";
+/** Opaque decision request id bound to its team and incarnation; never parse it. */
+"id": `drq_${string}`;
+/** open while people are being asked; resolved once it ended. */
+"state": (("open" | "resolved") | (string & {}));
+/** How it ended: approved, rejected, accepted, unanswered (everyone declined or stayed silent), expired or cancelled; null while open. */
+"resolution": ((("approved" | "rejected" | "accepted" | "unanswered" | "expired" | "cancelled") | (string & {})) | null)
 } | {
 /** Always booking_receipt. */
 "object": "booking_receipt";
@@ -3129,6 +3248,11 @@ export interface OperationContracts {
 "lead_id"?: string | undefined;
 /** Optional owned retained conversation. Tenant keys may use it for current-message context; hosted executions may name only their exact signed source. */
 "conversation_id"?: string | undefined;
+/** Live hosted customer request only, with a separate Holded content grant. */
+"holded_records"?: {
+/** The one-time 12-digit customer consultation code; omit to check whether verification is required. */
+"access_code"?: string | undefined
+} | undefined;
 /** Explicitly request bounded note content; requires its separate content grant before any note read. */
 "include_notes"?: boolean | undefined;
 /** Explicitly request custom values with their independent content permission. */
@@ -3184,6 +3308,8 @@ export interface OperationContracts {
 }; path: {
 
 }; body: {
+/** Preserve the existing idle automation cursor, callbacks and follow-ups when the configured destination is compatible; otherwise fail without moving. Omit for existing handoff behavior. */
+"automation_mode"?: ("preserve" | "default") | undefined;
 /** Owned retained source lead, required for tenant keys; hosted execution may derive its current source without a lead yet. */
 "lead_id"?: string | undefined;
 /** Exact configured organization office slug; omit for the current office. */
@@ -3560,6 +3686,123 @@ export interface OperationContracts {
 /** Initial inbox status; defaults to new. */
 "status"?: ("new" | "archived") | undefined
 } };
+/**
+ * Ask the team for a decision
+ *
+ * Accepts a decision request (an approval, or a job offered one person at a time) as a durable operation; the receipt carries its opaque `drq_` id. Totem alerts the responders, moves on when they decline or stay silent, and emits `decision_request.resolved` to this integration when it ends. One Idempotency-Key creates at most one request; the type, responders and lead are checked again before it is created.
+ */
+"decision_requests.create": { response: Schemas["Operation"]; query: {
+
+}; path: {
+
+}; body: {
+/** A request type configured in Settings › Automations › Approvals and job offers. The type decides its kind, who is asked, routing, deadline, alert plan and effects; omit it to describe all of that in this request. */
+"type_id"?: string | undefined;
+/** Only without type_id: approval (approve or reject, the first answer decides) or assignment (accept or decline, a decline or silence moves on to the next person). Defaults to approval. */
+"preset"?: ("approval" | "assignment") | undefined;
+/** Only without type_id: the label responders see, such as "Quote", up to 60 characters. */
+"type_name"?: string | undefined;
+/** What must be decided, up to 200 characters. */
+"title": string;
+/** Context for the responder, up to 4,000 characters. */
+"summary"?: string | undefined;
+/** Your short reference, such as a quote or incident number, up to 80 characters. */
+"reference"?: string | undefined;
+/** A current lead of the selected team the decision is about. Its outcome note and the approved email use it; responders never see its contact details. */
+"lead_id"?: string | undefined;
+/** Up to 24 values with unique keys. */
+"fields"?: Array<{
+/** Stable key of the value, unique in this request, up to 64 characters without surrounding spaces. A type condition such as `m2 > 100` reads it. */
+"key": string;
+/** What the responder sees beside the value, up to 80 characters. */
+"label": string;
+/** The value as text, up to 2,000 characters. */
+"value": string;
+/** How the value is shown and validated when edited; defaults to text. */
+"kind"?: ("text" | "longtext" | "number" | "money") | undefined;
+/** The responder may correct this value before a positive answer; defaults to false. */
+"editable"?: boolean | undefined;
+/** An editable value the responder must fill before a positive answer; ignored unless editable. */
+"required"?: boolean | undefined
+}> | undefined;
+/** The email Totem sends to the lead from the team's automation mailbox when the request is approved and its email effect is on. */
+"message"?: {
+/** Email subject, up to 300 characters. */
+"subject": string;
+/** Email body as plain text, up to 20,000 characters. */
+"body": string;
+/** The responder may rewrite subject and body before approving; defaults to true. */
+"editable"?: boolean | undefined;
+/** Attach this request's files to that email; defaults to true. */
+"attach_files"?: boolean | undefined
+} | undefined;
+/** Up to 5 files sent inline. The whole JSON body is limited to 128 KiB and base64 grows a file by a third, so in practice the files share about 90 KB before encoding. */
+"attachments"?: Array<{
+/** File name shown to the responder, up to 120 characters. */
+"name": string;
+/** PDF, PNG, JPEG, WEBP, plain text or CSV. */
+"content_type": ("application/pdf" | "image/png" | "image/jpeg" | "image/webp" | "text/plain" | "text/csv");
+/** The file, base64-encoded with padding. */
+"content_base64": string
+}> | undefined;
+/** Who is asked when the type lets each request choose, or there is no type. Without it, the team's admins are asked. */
+"responders"?: {
+/** A notification department of the team (`general` is the call-transfer team); its people are asked in its order. Takes precedence over member_ids. */
+"department_id"?: string | undefined;
+/** Up to 30 current members, asked in this order. */
+"member_ids"?: Array<string> | undefined
+} | undefined;
+/** Overrides of the type's routing, or the routing of a request without a type. */
+"routing"?: {
+/** one_by_one asks each responder in turn; everyone asks them all at once and the first answer counts. */
+"mode"?: ("one_by_one" | "everyone") | undefined;
+/** Minutes each turn waits, 1 to 10080. */
+"step_minutes"?: number | undefined;
+/** After every responder passed, ask the team's admins once more. */
+"escalate_to_admins"?: boolean | undefined;
+/** one_by_one with a type only: start after whoever accepted the last request of that type. */
+"rotate"?: boolean | undefined
+} | undefined;
+/** The whole request ends as expired after this many hours, 1 to 720. */
+"expires_hours"?: number | undefined;
+/** A team alert plan (WhatsApp, call, email steps) used to reach responders beyond the app. */
+"alert_plan_id"?: string | undefined;
+/** Overrides of what Totem does after the request ends. */
+"effects"?: {
+/** Write the outcome as a note on the lead. */
+"note_on_lead"?: boolean | undefined;
+/** Send message to the lead when approved. */
+"email_on_approval"?: boolean | undefined;
+/** Alert the team's admins in the app when nobody answered or the request expired. */
+"alert_when_unanswered"?: boolean | undefined
+} | undefined;
+/** Up to 20 of your own string values, returned unchanged by decision_requests.get. Keys use letters, digits, dot, dash and underscore; values up to 500 characters. Never put secrets or contact data here. */
+"metadata"?: {
+[key: string]: string
+} | undefined
+} };
+/**
+ * Get a decision request
+ *
+ * Returns a decision request this integration created in the selected team: its state, resolution, who decided and how, the final values and email when approved or accepted, what Totem did afterwards and your metadata. Requests created by people or by another integration answer `404 resource_missing`. It never returns lead contact data, responder phone numbers or answer links.
+ */
+"decision_requests.get": { response: Schemas["DecisionRequest"]; query: {
+
+}; path: {
+/** The decision request's public id. */
+"id": `drq_${string}`
+}; body: never };
+/**
+ * Cancel a decision request
+ *
+ * Accepts cancellation of an open decision request this integration created, as a durable operation. Its pending alerts are withdrawn and `decision_request.resolved` follows with `cancelled`. Cancelling a request that already ended is safe and changes nothing; the receipt shows how it ended.
+ */
+"decision_requests.cancel": { response: Schemas["Operation"]; query: {
+
+}; path: {
+/** The decision request's public id. */
+"id": `drq_${string}`
+}; body: Record<string, never> };
 /**
  * List current message senders
  *
@@ -4295,6 +4538,10 @@ export type ConversationList = Schemas["ConversationList"]
 export type ConversationMessages = Schemas["ConversationMessages"]
 /** Current source-bound CRM metadata and independently requested content. No export capture version or business authoring profile is included. */
 export type CrmContext = Schemas["CrmContext"]
+/** A decision request this integration created, without lead contact data, responder phone numbers or answer links. */
+export type DecisionRequest = Schemas["DecisionRequest"]
+/** Minimal decision request receipt, as the operation recorded it. A type that decides by policy is already resolved here. */
+export type DecisionRequestReceipt = Schemas["DecisionRequestReceipt"]
 export type Event = Schemas["Event"]
 export type EventList = Schemas["EventList"]
 /** Content-free organization handoff result; destination contacts, source content and provider selectors remain private. */

@@ -43,6 +43,9 @@ const routes = [
   ['notification', client => client.notifications.get('ntf_ABC'), 'GET', '/v1/notifications/ntf_ABC', false],
   ['create task', client => client.tasks.create({ title: 'Call Ada', lead_id: 'lead_ABC' }), 'POST', '/v1/tasks', true, '{"title":"Call Ada","lead_id":"lead_ABC"}', 202],
   ['complete task', client => client.tasks.complete('task_ABC'), 'POST', '/v1/tasks/task_ABC/complete', true, '{}', 202],
+  ['create decision request', client => client.decisionRequests.create({ title: 'Approve the quote', preset: 'approval' }), 'POST', '/v1/decision-requests', true, '{"title":"Approve the quote","preset":"approval"}', 202],
+  ['decision request', client => client.decisionRequests.get('drq_ABC'), 'GET', '/v1/decision-requests/drq_ABC', true],
+  ['cancel decision request', client => client.decisionRequests.cancel('drq_ABC'), 'POST', '/v1/decision-requests/drq_ABC/cancel', true, '{}', 202],
   ['operation', client => client.operations.get('op_ABC'), 'GET', '/v1/operations/op_ABC', true],
   ['cancel operation', client => client.operations.cancel('op_ABC'), 'POST', '/v1/operations/op_ABC/cancel', true, '{}'],
   ['changes', client => client.sync.changes({ limit: 1 }), 'GET', '/v1/sync/changes?limit=1', true],
@@ -52,8 +55,9 @@ for (const [label, call, method, url, team, body = '', status = 200] of routes) 
   test(`wire route: ${label}`, async context => {
     const requests = [];
     const response = label === 'knowledge' ? { object: 'knowledge_search', status: 'ready', passages: [] }
-      : ['create task', 'complete task', 'operation', 'cancel operation'].includes(label)
-      ? { object: 'operation', id: 'op_ABC', status: 'queued', endpoint: label === 'complete task' ? 'tasks.complete' : 'tasks.create',
+      : ['create task', 'complete task', 'operation', 'cancel operation', 'create decision request', 'cancel decision request'].includes(label)
+      ? { object: 'operation', id: 'op_ABC', status: 'queued', endpoint: label === 'complete task' ? 'tasks.complete'
+        : label === 'create decision request' ? 'decision_requests.create' : label === 'cancel decision request' ? 'decision_requests.cancel' : 'tasks.create',
         created_at: '2026-11-02T10:00:00Z', updated_at: '2026-11-02T10:00:00Z', result: null, error: null } : { result: 'accepted' };
     const baseUrl = await serve(context, request => { requests.push(request); return { status, body: response }; });
     const client = new TotemClient({ apiKey: KEY, team: 'team_SDK', baseUrl, maxRetries: 0 });

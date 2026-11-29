@@ -200,7 +200,7 @@ const OUTSIDE_ACCEPTANCE_PROFILES = [
   'assistants.options', 'assistants.run', 'attachments.resolve', 'bookingPayments.get', 'bookingPayments.sendLink',
   'booking_services.options', 'bookings.availability', 'bookings.cancel', 'bookings.create', 'bookings.forLead', 'bookings.inspect', 'bookings.reschedule',
   'call.analysis.update', 'calls.options', 'calls.recording', 'calls.start', 'calls.transcript', 'catalog.search', 'catalog.send',
-  'conversations.messages', 'crm.context', 'events.list', 'leads.handoff', 'leads.scheduleContact',
+  'conversations.messages', 'crm.context', 'decision_requests.cancel', 'decision_requests.create', 'decision_requests.get', 'events.list', 'leads.handoff', 'leads.scheduleContact',
   'library.get', 'library.list', 'library.prepared', 'library.send', 'meeting.analysis.update',
   'messages.channels', 'messages.prepareReply', 'messages.requestInfo', 'messages.send', 'quotes.recordOutcome', 'referrals.create',
 ];
@@ -309,7 +309,7 @@ test('default live runner covers the read profile and tenant checks without muta
     'knowledge.search', 'leads.addNote', 'leads.archive', 'leads.customValues', 'leads.deleteNote', 'leads.notes', 'leads.update', 'leads.updateCustomValues', 'leads.updateNote', 'leads.upsert',
     'notifications.create', 'operations.cancel', 'operations.get', 'tasks.complete', 'tasks.create',
   ].toSorted());
-  assert.equal(result.receipt.excludedOperations.length, 50);
+  assert.equal(result.receipt.excludedOperations.length, 53);
   assertKnowledgeExcluded(result);
   assert.equal(result.requests.some(({ url }) => /^\/v1\/(?:tasks|operations)(?:\/|\?|$)/.test(url)), false);
   assert.equal(result.requests.some(({ method, url }) => method !== 'GET' && url !== '/v1/leads/search'), false);

@@ -143,6 +143,7 @@ the authority for request validation and access control. A `baseUrl` on
 | `client.notifications.create(body, options?)` | `POST /notifications` |
 | `client.notifications.list(query?)`, `client.notifications.get(id)` | `GET /notifications`, `GET /notifications/{id}` |
 | `client.tasks.create(body, options?)`, `client.tasks.complete(id, options?)` | `POST /tasks`, `POST /tasks/{id}/complete` |
+| `client.decisionRequests.create(body, options?)`, `client.decisionRequests.get(id, options?)`, `client.decisionRequests.cancel(id, options?)` | `POST /decision-requests`, `GET /decision-requests/{id}`, `POST /decision-requests/{id}/cancel` |
 | `client.operations.get(id, options?)`, `client.operations.cancel(id, options?)` | `GET /operations/{id}`, `POST /operations/{id}/cancel` |
 | `client.sync.changes(query?)` | `GET /sync/changes` |
 | `client.health()` | `GET /health` |
@@ -301,6 +302,28 @@ notification under `notifications:write`. It returns a durable operation,
 like task creation. Observe it with `operations.get`; the final result is a
 minimal `notification_receipt`, without the note or recipient details. Acceptance
 does not promise delivery. Source identity and recipients are selected by Totem.
+
+## Decision requests
+
+`decisionRequests.create(body)` asks named people on the team for an approval
+or to take a job, with a deadline, under `decisions:write` (new `operations`
+integrations; older keys do not gain it). It returns a durable operation whose
+receipt is a `decision_request_receipt` with the opaque `drq_` id, its `state`
+and its `resolution`. One idempotency key creates at most one request. When the
+request ends, `events.list()` carries `decision_request.resolved` with that id
+and the resolution as `status`; then `decisionRequests.get(id)` (under
+`decisions:read`) returns who decided, the final values and email when approved
+or accepted, the effects and your `metadata`. Only the integration that created
+a request can read or cancel it. Files travel inline as base64 inside the
+128 KiB body, so about 90 KB of files in practice.
+
+```ts
+const accepted = await client.decisionRequests.create({
+  preset: 'approval', type_name: 'Quote', title: 'Approve the quote for 120 m²',
+  fields: [{ key: 'total', label: 'Total (EUR)', value: '2350', kind: 'money', editable: true }],
+  metadata: { quote_id: 'Q-1042' },
+}, { idempotencyKey: 'quote-Q-1042' })
+```
 
 ## Types
 

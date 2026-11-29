@@ -3,6 +3,7 @@ import { Transport, type WireInput } from './transport.js'
 import type {
   ActivityList, BodyOf, Booking, BookingList, Call, CallList, ClientOptions, Conversation, ConversationList, FeedPage, Health, ItemOf, ItemsOperationId,
   LeadDetail, LeadList, ListOperationId, Me, Notification, NotificationList, Operation, OperationId, OptionsOf, PublicOperationId, QueryOf, RequestArgs, ResponseInfo, ResponseOf, BoardList, TaskCreateBody, TaskId, Team,
+  DecisionRequest, DecisionRequestCreateBody, DecisionRequestId,
 } from './types.js'
 
 /** Server-side client for the Totem API. Every method returns its documented response body; errors are `TotemError` subclasses. */
@@ -190,6 +191,14 @@ export class TotemClient {
     create: (body: TaskCreateBody, options: OptionsOf<'tasks.create'> = {}): Promise<Operation> => this.request('tasks.create', { ...options, body }),
     /** Accept completion of this task in the selected team. The operation result carries its final task receipt. */
     complete: (id: TaskId, options: OptionsOf<'tasks.complete'> = {}): Promise<Operation> => this.request('tasks.complete', { ...options, path: { id }, body: {} }),
+  }
+  readonly decisionRequests = {
+    /** Accept a decision request (approval or job offer). Its operation's receipt carries the `drq_` id; keep the idempotency key across application retries. `POST /decision-requests` */
+    create: (body: DecisionRequestCreateBody, options: OptionsOf<'decision_requests.create'> = {}): Promise<Operation> => this.request('decision_requests.create', { ...options, body }),
+    /** A request this integration created: state, resolution, who decided, final values and effects. `GET /decision-requests/{id}` */
+    get: (id: DecisionRequestId, options: OptionsOf<'decision_requests.get'> = {}): Promise<DecisionRequest> => this.request('decision_requests.get', { ...options, path: { id } }),
+    /** Accept cancellation of this integration's open request; cancelling one that already ended changes nothing. `POST /decision-requests/{id}/cancel` */
+    cancel: (id: DecisionRequestId, options: OptionsOf<'decision_requests.cancel'> = {}): Promise<Operation> => this.request('decision_requests.cancel', { ...options, path: { id }, body: {} }),
   }
   readonly operations = {
     /** Read this integration's operation in the selected team, under its current original authority. */
